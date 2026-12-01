@@ -1,8 +1,8 @@
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, provide, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { formatNow } from '@/utils/format'
-import { saveSettings, settings } from '@/config/settings'
+import { settings } from '@/config/settings'
 
 const router = useRouter()
 const route = useRoute()
@@ -16,7 +16,10 @@ const pages = [
 const currentIndex = computed(() => pages.findIndex((page) => page.path === route.path))
 const isSettingsPage = computed(() => route.path === '/settings')
 const currentTime = ref(formatNow())
-const carouselError = ref('')
+const dialogOpen = ref(false)
+const mapInteracting = ref(false)
+provide('setDashboardDialogOpen', (value) => { dialogOpen.value = value })
+provide('setDashboardMapInteracting', (value) => { mapInteracting.value = value })
 let clockTimer
 let carouselTimer
 
@@ -27,20 +30,11 @@ function moveTo(index) {
 
 function startCarousel() {
   clearInterval(carouselTimer)
-  if (!settings.carouselEnabled || isSettingsPage.value || currentIndex.value < 0) return
+  if (!settings.carouselEnabled || isSettingsPage.value || dialogOpen.value || mapInteracting.value || currentIndex.value < 0) return
   carouselTimer = setInterval(() => moveTo(currentIndex.value + 1), settings.carouselSeconds * 1000)
 }
 
-function toggleCarousel() {
-  try {
-    saveSettings({ ...settings, carouselEnabled: !settings.carouselEnabled })
-    carouselError.value = ''
-  } catch (error) {
-    carouselError.value = error.message
-  }
-}
-
-watch([() => route.path, () => settings.carouselEnabled, () => settings.carouselSeconds], startCarousel)
+watch([() => route.path, () => settings.carouselEnabled, () => settings.carouselSeconds, dialogOpen, mapInteracting], startCarousel, { flush: 'sync' })
 
 onMounted(() => {
   clockTimer = setInterval(() => { currentTime.value = formatNow() }, 1000)
@@ -59,8 +53,8 @@ onBeforeUnmount(() => {
       <div class="shell-brand">
         <div class="brand-mark"><span>党</span></div>
         <div>
-          <div class="brand-name">武汉研究所</div>
-          <div class="brand-caption">PARTY BUILDING · PANORAMA</div>
+          <div class="brand-name">中国科学院武汉分院</div>
+          <div class="brand-caption">严谨求实 清正廉洁</div>
         </div>
       </div>
 
@@ -97,7 +91,7 @@ onBeforeUnmount(() => {
     <footer class="shell-footer">
       <div class="footer-signature"><span class="footer-star">✦</span> 党建引领聚合力 · 科研报国勇争先</div>
       <div class="carousel-controls" aria-label="页面轮播控制">
-        <span class="carousel-label">全景轮播</span>
+        <!-- <span class="carousel-label">全景轮播</span> -->
         <button
           v-for="(page, index) in pages"
           :key="page.path"
@@ -106,11 +100,7 @@ onBeforeUnmount(() => {
           :class="['carousel-dot', { active: currentIndex === index }]"
           @click="moveTo(index)"
         ></button>
-        <button v-if="!isSettingsPage" class="play-toggle" type="button" @click="toggleCarousel">
-          {{ settings.carouselEnabled ? '暂停轮播' : '继续轮播' }}
-        </button>
-        <span class="carousel-interval">{{ isSettingsPage ? '设置页暂停轮播' : settings.carouselEnabled ? `${settings.carouselSeconds} 秒自动切换` : '自动轮播已关闭' }}</span>
-        <span v-if="carouselError" class="carousel-error" role="alert">{{ carouselError }}</span>
+        <span class="carousel-interval">{{ isSettingsPage ? '设置页暂停轮播' : !settings.carouselEnabled ? '自动轮播已关闭' : dialogOpen ? '查看详情时暂停轮播' : mapInteracting ? '操作地图时暂停轮播' : `${settings.carouselSeconds} 秒自动切换` }}</span>
       </div>
       <div class="footer-status"><i></i> 系统运行正常</div>
     </footer>

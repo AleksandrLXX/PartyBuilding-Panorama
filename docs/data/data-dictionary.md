@@ -46,6 +46,7 @@ GET 接口建议返回 JSON 数组，或 `{ "data": [...] }` / `{ "items": [...]
 | --- | --- | --- |
 | `work_summary` | `unit_count`、`party_committee_count`、`party_general_branch_count`、`party_branch_count`、`party_member_count`（number；是）、`period`（YYYY-MM；否） | 《data/raw/dangjiangongzuo.xlsx》“系统单位总数”行；原表未给统计日期，留空直到业务确认 |
 | `work_units` | `unit_name`（string；是）、`party_committee_count`、`committee_member_count`、`discipline_member_count`、`party_general_branch_count`、`party_branch_count`、`party_member_count`（number；是）、`established_on`（YYYY-MM；是） | Excel“基本情况”单位明细；单位名称当前 9 行，源表汇总写 10 家 |
+| `work_unit_locations` | `unit_name`（string；是，唯一）、`full_name`、`address`（string；否）、`longitude`、`latitude`（WGS84 十进制度；可同时为空）、`source`、`status`（string；否） | 与 `work_units.unit_name` 精确关联；候选坐标须人工核实，缺失坐标列为待定位；可由设置页本机覆盖，不影响数据源 |
 | `work_age_distribution` | `age_group`（string；是）、`member_count`（number；是） | Excel“系统单位党员年龄分布情况” |
 | `work_position_distribution` | `position`（string；是）、`member_count`（number；是）、`ratio`（number，0–100；是） | Excel“系统单位在职党员分布情况”；比例由源表小数换算为百分数 |
 | `work_branch_distribution` | `branch_type`（string；是）、`branch_count`（number；是） | Excel“系统单位支部分布情况”；分类合计行单独标注 |

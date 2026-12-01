@@ -61,13 +61,26 @@ try {
     }
     const submit = () => document.querySelector('.settings-layout').requestSubmit()
     document.querySelector('.settings-reset').click()
+    document.querySelectorAll('.settings-tabs button')[3].click()
+    const fonts = [['noto-sans', 'Local Noto Sans SC'], ['noto-serif', 'Local Noto Serif SC'], ['zcool-xiaowei', 'Local ZCOOL XiaoWei']]
+    const fontResults = []
+    for (const [value, family] of fonts) {
+      setInput('#font-family', value)
+      submit()
+      await tick()
+      const loaded = await document.fonts.load('16px "' + family + '"', '武汉党建')
+      fontResults.push({ value, applied: document.documentElement.dataset.font === value, loaded: loaded.length > 0 && loaded.every(font => font.status === 'loaded'), saved: JSON.parse(localStorage.getItem('partybuilding_settings_v1')).fontFamily === value })
+    }
+    document.querySelector('.settings-reset').click()
+    await tick()
     localStorage.setItem('data_source_home_metrics', 'csv')
     setInput('#carousel-seconds', '5')
+    document.querySelectorAll('.settings-tabs button')[1].click()
     document.querySelector('input[value="api"]').click()
     setInput('#api-origin', 'not-an-origin')
     submit()
     await tick()
-    const invalidRejected = document.querySelector('[role="alert"]')?.textContent.includes('HTTP')
+    const invalidRejected = document.querySelector('.settings-form > .settings-actions [role="alert"]')?.textContent.includes('HTTP')
     setInput('#api-origin', 'http://127.0.0.1:5555')
     submit()
     await tick()
@@ -96,10 +109,11 @@ try {
     const reset = !localStorage.getItem('partybuilding_settings_v1') && document.querySelector('#carousel-seconds').value === '30' && document.querySelector('input[value="default"]').checked
     localStorage.removeItem('data_source_home_metrics')
     window.fetch = originalFetch
-    return { invalidRejected, saved, staysInSettings, apiWins, rotates, restored, reset }
+    return { invalidRejected, saved, staysInSettings, apiWins, rotates, restored, reset, fontResults }
   })()`)
   assert.equal(checks.invalidRejected, true, 'invalid API address should be rejected')
-  assert.deepEqual(checks.saved, { carouselEnabled: true, carouselSeconds: 5, dataSource: 'api', apiBaseUrl: 'http://127.0.0.1:5555' })
+  assert.deepEqual(checks.saved, { carouselEnabled: true, carouselSeconds: 5, dataSource: 'api', apiBaseUrl: 'http://127.0.0.1:5555', fontFamily: 'system', debugMode: false })
+  for (const font of checks.fontResults) assert.ok(font.applied && font.loaded && font.saved, `字体未成功加载或保存: ${font.value}`)
   for (const key of ['staysInSettings', 'apiWins', 'rotates', 'restored', 'reset']) assert.equal(checks[key], true, key)
   console.log('Settings interactions passed:', checks)
 } finally {

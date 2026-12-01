@@ -6,9 +6,22 @@ export const DEFAULT_SETTINGS = Object.freeze({
   carouselSeconds: 30,
   dataSource: 'default',
   apiBaseUrl: '',
+  fontFamily: 'system',
+  debugMode: false,
 })
 
+export const FONT_OPTIONS = Object.freeze([
+  { value: 'system', label: '系统默认', family: '"Microsoft YaHei", sans-serif' },
+  { value: 'noto-sans', label: '思源黑体 · Noto Sans SC', family: '"Local Noto Sans SC", "Microsoft YaHei", sans-serif' },
+  { value: 'noto-serif', label: '思源宋体 · Noto Serif SC', family: '"Local Noto Serif SC", "Microsoft YaHei", serif' },
+  { value: 'zcool-xiaowei', label: '站酷小薇体 · ZCOOL XiaoWei', family: '"Local ZCOOL XiaoWei", "Microsoft YaHei", serif' },
+])
+
 export function validateSettings(value) {
+  const fontFamily = value.fontFamily ?? DEFAULT_SETTINGS.fontFamily
+  if (!FONT_OPTIONS.some((font) => font.value === fontFamily)) {
+    throw new Error('请选择有效的字体。')
+  }
   const seconds = Number(value.carouselSeconds)
   if (!Number.isInteger(seconds) || seconds < 5 || seconds > 3600) {
     throw new Error('轮播间隔请输入 5 至 3600 之间的整数秒。')
@@ -29,6 +42,8 @@ export function validateSettings(value) {
     carouselSeconds: seconds,
     dataSource: value.dataSource,
     apiBaseUrl: apiBaseUrl ? new URL(apiBaseUrl).origin : '',
+    fontFamily,
+    debugMode: value.debugMode === true,
   }
 }
 

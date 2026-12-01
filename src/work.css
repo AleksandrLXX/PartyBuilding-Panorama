@@ -74,7 +74,7 @@
 .work-position-ring > div { display: flex; flex-direction: column; align-items: center; justify-content: center; width: 82px; height: 82px; border: 1px solid rgba(255, 220, 151, .35); border-radius: 50%; background: #79121a; }
 .work-position-ring strong { color: #ffe2a5; font: 700 19px monospace; }
 .work-position-ring span { margin-top: 5px; color: #e2b293; font-size: 10px; }
-.work-position-list { display: flex; flex: 1; flex-direction: column; gap: 13px; min-width: 0; }
+.work-position-list { display: flex; flex: 0 1 270px; flex-direction: column; gap: 13px; min-width: 0; }
 .work-position-list > div { display: grid; grid-template-columns: 8px minmax(0, 1fr) auto auto; align-items: center; gap: 7px; }
 .work-position-list i { width: 8px; height: 8px; background: #ffe19b; }
 .work-position-list span { overflow: hidden; color: #f1cfb1; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
@@ -82,6 +82,15 @@
 .work-position-list b small { color: #d9a586; font: 10px 'Microsoft YaHei', sans-serif; }
 .work-screen-footnote { flex: 0 0 16px; color: #e6b79a; font-size: 10px; text-align: center; }
 .work-error { position: absolute; z-index: 3; left: 33%; right: 33%; top: 0; padding: 10px; border: 1px solid #ffc184; color: #fff0d6; background: #8d191b; font-size: 13px; text-align: center; }
+
+/* 数据标签与图表刻度优先保证阅读距离，地图内部标注单独缩小。 */
+.committee-head, .work-panel-title small, .work-panel-note, .work-alert,
+.work-group > span, .work-position-ring span, .work-bar-row > b small,
+.work-position-list b small { font-size: 12px; }
+.committee-row, .work-bar-row, .work-position-list span,
+.branch-type-card > span, .work-center-kpi > div > span { font-size: 14px; }
+.committee-row strong, .work-bar-row > b, .work-position-list b, .work-position-list strong { font-size: 14px; }
+.work-bar-row > b small, .branch-type-card strong small, .work-position-list b small { font-family: var(--dashboard-font); }
 
 @media (max-width: 1100px) {
   .work-screen { min-height: 1300px; height: auto; }
