@@ -134,7 +134,7 @@ function reset() {
           </div>
           <div class="location-meta"><template v-if="settings.debugMode"><span>来源：{{ locationInfo.source || '待核实' }}</span><span>状态：{{ locationInfo.status || '待定位' }}</span></template><span v-if="locationOverrides[selectedUnit]">本机覆盖</span></div>
           <div class="settings-actions location-actions"><button type="button" class="settings-save" :disabled="!selectedUnit" @click="saveLocation">保存位置 →</button><button type="button" class="location-reset" :disabled="!selectedUnit" @click="resetLocation">恢复数据源位置</button><span v-if="locationError" class="settings-feedback error" role="alert">{{ locationError }}</span><span v-else-if="locationMessage" class="settings-feedback" role="status">{{ locationMessage }}</span></div>
-          <p class="location-hint"><template v-if="settings.debugMode">候选坐标请核实后使用；</template>保存仅影响当前浏览器。分院机关初始位置采用文献中心位置，可分别调整。</p>
+          <p class="location-hint"><template v-if="settings.debugMode">候选坐标请核实后使用；</template>支持武汉、长沙范围，保存仅影响当前浏览器；各单位位置可分别调整。</p>
         </section>
 
         <section v-show="activeTab === 'font'" class="settings-card font-card">

@@ -13,6 +13,7 @@
     "deploy": "gh-pages -d dist"
   },
   "dependencies": {
+    "@datapool/changsha.geojson": "^1.0.0",
     "@datapool/wuhan.geojson": "^1.0.0",
     "@element-plus/icons-vue": "^2.3.2",
     "amfe-flexible": "^2.2.1",

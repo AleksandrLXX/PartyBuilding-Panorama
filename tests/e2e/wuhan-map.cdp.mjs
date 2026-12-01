@@ -49,11 +49,15 @@ try {
     const viewRestored = document.querySelector('.geo-map-svg > g').getAttribute('transform') === beforeZoom && document.querySelectorAll('.geo-pin').length === defaultPinCount;
     const pin = [...document.querySelectorAll('.geo-pin')].find(el => el.getAttribute('aria-label').includes('分院机关')); pin.dispatchEvent(new MouseEvent('click', { bubbles:true })); await wait();
     if (document.querySelector('.geo-unit-list')) [...document.querySelectorAll('.geo-unit-list button')].find(el => el.textContent.includes('分院机关')).click(); await wait();
-    const details = document.querySelector('.geo-dialog')?.textContent.includes('114.4') && document.querySelector('.geo-dialog')?.textContent.includes('党委委员');
+    const dialog = document.querySelector('.geo-dialog'); const logo = dialog?.querySelector('.geo-unit-logo');
+    await until(() => logo?.complete && logo.naturalWidth > 0);
+    const logoName = decodeURIComponent(new URL(logo.currentSrc).pathname).split('/').pop();
+    const details = dialog.textContent.includes('党委委员') && !dialog.textContent.includes('地址：') && !dialog.textContent.includes('坐标') && ['png', 'jpg', 'jpeg', 'webp', 'svg'].some(ext => logoName === '分院机关.' + ext);
     const paused = document.querySelector('.carousel-interval')?.textContent.includes('暂停轮播');
     document.querySelector('.geo-dialog-top button').click();
-    const missingButton = document.querySelector('.geo-map-foot button'); const missing = missingButton?.textContent.includes('待定位'); missingButton?.click(); await wait();
-    const missingList = document.querySelector('.geo-unit-list')?.textContent.includes('精测院'); document.querySelector('.geo-dialog-top button').click();
+    const preview = document.querySelector('[aria-label="切换至长沙地图"]'); const missing = !!preview; preview?.click(); await wait();
+    const changshaPin = [...document.querySelectorAll('.geo-pin')].find(el => el.getAttribute('aria-label').includes('亚热带所'));
+    const missingList = !!changshaPin && document.querySelector('.geo-map-heading').textContent.includes('长沙');
     location.hash = '#/settings'; await until(() => document.querySelector('.location-unit select option[value="分院机关"]')); document.querySelectorAll('.settings-tabs button')[2].click();
     document.querySelector('.location-actions .location-reset').click(); await wait();
     const restored = !JSON.parse(localStorage.getItem('partybuilding_unit_locations_v1'))['分院机关'];
@@ -89,11 +93,11 @@ try {
   assert.equal(pan.opened, false, 'drag does not open a pin')
   await reopenMap()
   await evaluate(`new Promise(resolve => setTimeout(resolve, 600))`)
-  const pin = await evaluate(`(() => { const r = document.querySelector('.geo-pin-dot').getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 } })()`)
+  const pin = await evaluate(`(() => { const r = document.querySelector('.geo-pin-dot').getBoundingClientRect(); const x = r.x + r.width / 2, y = r.y + r.height / 2; return { x, y, hit: document.elementFromPoint(x, y)?.outerHTML?.slice(0, 200) } })()`)
   await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [touch(pin.x, pin.y, 3)] })
   await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
-  const touchOpens = await evaluate(`(async () => { await new Promise(resolve => setTimeout(resolve, 100)); return !!document.querySelector('.geo-dialog') })()`)
-  assert.equal(touchOpens, true, 'touching a map pin opens its detail dialog')
+  const touchOpens = await evaluate(`(async () => { for (let i = 0; i < 10 && !document.querySelector('.geo-dialog'); i++) await new Promise(resolve => setTimeout(resolve, 100)); return !!document.querySelector('.geo-dialog') })()`)
+  assert.equal(touchOpens, true, 'touching a map pin opens its detail dialog; hit: ' + pin.hit)
   await evaluate(`document.querySelector('.geo-dialog-top button').click()`)
   await send('Emulation.setDeviceMetricsOverride', { width: 3840, height: 2160, deviceScaleFactor: 1, mobile: false })
   const largeScreen = await evaluate(`(() => { const r = document.querySelector('.geo-pin-dot').getBoundingClientRect(); return { hit: !!document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.closest('.geo-pin'), outside: !!document.querySelector('.geo-map-outside') } })()`)

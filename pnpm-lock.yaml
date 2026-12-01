@@ -8,6 +8,9 @@ importers:
 
   .:
     dependencies:
+      '@datapool/changsha.geojson':
+        specifier: ^1.0.0
+        version: 1.0.0
       '@datapool/wuhan.geojson':
         specifier: ^1.0.0
         version: 1.0.0
@@ -83,6 +86,9 @@ packages:
   '@ctrl/tinycolor@4.2.0':
     resolution: {integrity: sha512-kzyuwOAQnXJNLS9PSyrk0CWk35nWJW/zl/6KvnTBMFK65gm7U1/Z5BqjxeapjZCIhQcM/DsrEmcbRwDyXyXK4A==}
     engines: {node: '>=14'}
+
+  '@datapool/changsha.geojson@1.0.0':
+    resolution: {integrity: sha512-/hOKGi24FNkXldaXNNWQ9shpJm0t0mRN+i/gWIq+QJttV4HOY4fvrCAKMUDx7JXZT7z6En7PBbxGNe0OCPgoOQ==}
 
   '@datapool/wuhan.geojson@1.0.0':
     resolution: {integrity: sha512-cJNOiKDv9cMWEZoBzWbR9Wfm+XtmimAT565MGkiyw/qE4iot4kFkhflbKdaaRsWqVCKSqGChN3RIf9QW8TL3qQ==}
@@ -1223,6 +1229,8 @@ snapshots:
       '@babel/helper-validator-identifier': 7.29.7
 
   '@ctrl/tinycolor@4.2.0': {}
+
+  '@datapool/changsha.geojson@1.0.0': {}
 
   '@datapool/wuhan.geojson@1.0.0': {}
 

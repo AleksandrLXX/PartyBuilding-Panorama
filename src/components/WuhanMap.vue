@@ -1,10 +1,22 @@
 <script setup>
 import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import wuhan from '@datapool/wuhan.geojson'
+import { MAP_CITIES } from '@/config/mapCities'
+import { cityForCoordinates } from '@/config/cityAreas'
 import { resolveLocation, validCoordinates } from '@/utils/unitLocations'
 import { settings } from '@/config/settings'
 
 const props = defineProps({ units: { type: Array, default: () => [] }, locations: { type: Array, default: () => [] }, locationError: { type: String, default: '' } })
+const logoBase = `${import.meta.env.BASE_URL}unit-logos/`
+const logoExtensions = ['png', 'jpg', 'jpeg', 'webp', 'svg']
+function unitLogo(unitName, extension = logoExtensions[0]) { return `${logoBase}${encodeURIComponent(unitName)}.${extension}` }
+function fallbackLogo(event) {
+  const image = event.target
+  const stage = Number(image.dataset.logoStage || 0) + 1
+  image.dataset.logoStage = stage
+  if (stage < logoExtensions.length) image.src = unitLogo(image.dataset.unitName, logoExtensions[stage])
+  else if (stage === logoExtensions.length) image.src = `${logoBase}default.webp`
+  else if (stage === logoExtensions.length + 1) image.src = `${logoBase}default.svg`
+}
 const selected = ref(null)
 const cluster = ref(null)
 const dialog = ref(null)
@@ -35,27 +47,37 @@ function mapFocusOut(event) { if (!event.currentTarget.contains(event.relatedTar
 function mapActivity() { pauseForMap(); scheduleMapResume() }
 function clearMapInteraction() { activePointers.clear(); hoveringMap = false; focusingMap = false; scheduleMapResume() }
 let previousFocus = null
-const allPoints = wuhan.features.flatMap((feature) => feature.geometry.coordinates.flat(3))
-const xs = allPoints.filter((_, index) => index % 2 === 0)
-const ys = allPoints.filter((_, index) => index % 2 === 1)
-const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys)
-// Approximate equirectangular projection; the same transform is used for polygons and pins.
-const xScale = Math.cos(30.6 * Math.PI / 180)
-const scale = Math.min(570 / ((maxX - minX) * xScale), 430 / (maxY - minY))
-const offsetX = (640 - (maxX - minX) * xScale * scale) / 2
-const offsetY = (500 - (maxY - minY) * scale) / 2
-function project([lng, lat]) { return [offsetX + (lng - minX) * xScale * scale, offsetY + (maxY - lat) * scale] }
-function pathFor(feature) {
-  const polygons = feature.geometry.type === 'Polygon' ? [feature.geometry.coordinates] : feature.geometry.coordinates
-  return polygons.map((polygon) => polygon.map((ring) => ring.map((point, index) => `${index ? 'L' : 'M'}${project(point).map((v) => v.toFixed(2)).join(' ')}`).join('') + 'Z').join('')).join('')
+function prepareCity(city) {
+  const allPoints = city.geojson.features.flatMap((feature) => feature.geometry.coordinates.flat(Infinity))
+  const xs = allPoints.filter((_, index) => index % 2 === 0), ys = allPoints.filter((_, index) => index % 2 === 1)
+  const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys)
+  // The same approximate projection is applied to district boundaries and pins.
+  const xScale = Math.cos((minY + maxY) / 2 * Math.PI / 180)
+  const scale = Math.min(570 / ((maxX - minX) * xScale), 430 / (maxY - minY))
+  const offsetX = (640 - (maxX - minX) * xScale * scale) / 2, offsetY = (500 - (maxY - minY) * scale) / 2
+  const project = ([lng, lat]) => [offsetX + (lng - minX) * xScale * scale, offsetY + (maxY - lat) * scale]
+  const pathFor = (feature) => {
+    const polygons = feature.geometry.type === 'Polygon' ? [feature.geometry.coordinates] : feature.geometry.coordinates
+    return polygons.map((polygon) => polygon.map((ring) => ring.map((point, index) => `${index ? 'L' : 'M'}${project(point).map((v) => v.toFixed(2)).join(' ')}`).join('') + 'Z').join('')).join('')
+  }
+  return { ...city, project, districts: city.geojson.features.map((feature) => ({ name: feature.properties.name, path: pathFor(feature), center: project(feature.properties.centroid || feature.properties.center) })) }
 }
-const districts = wuhan.features.map((feature) => ({ name: feature.properties.name, path: pathFor(feature), center: project(feature.properties.centroid || feature.properties.center) }))
+const cities = MAP_CITIES.map(prepareCity)
+const activeCityId = ref(cities[0].id)
+const activeCity = computed(() => cities.find((city) => city.id === activeCityId.value) || cities[0])
+const districts = computed(() => activeCity.value.districts)
 const resolved = computed(() => props.units.map((unit) => ({ ...unit, location: resolveLocation(unit.unit_name, props.locations) })))
 const missing = computed(() => resolved.value.filter((unit) => !validCoordinates(unit.location.longitude, unit.location.latitude)))
+const cityUnits = computed(() => resolved.value.filter((unit) => cityForCoordinates(unit.location.longitude, unit.location.latitude)?.id === activeCityId.value))
+const previewCities = computed(() => cities.filter((city) => city.id !== activeCityId.value).map((city) => ({
+  ...city,
+  points: resolved.value.filter((unit) => cityForCoordinates(unit.location.longitude, unit.location.latitude)?.id === city.id)
+    .map((unit) => city.project([Number(unit.location.longitude), Number(unit.location.latitude)])),
+})))
 const defaultView = computed(() => {
-  const points = resolved.value.filter((unit) => validCoordinates(unit.location.longitude, unit.location.latitude))
-    .map((unit) => project([Number(unit.location.longitude), Number(unit.location.latitude)]))
+  const points = cityUnits.value.map((unit) => activeCity.value.project([Number(unit.location.longitude), Number(unit.location.latitude)]))
   if (!points.length) return { zoom: 1, center: [320, 250] }
+  if (points.length === 1) return { zoom: 1, center: [320, 250] }
   const x = points.map((point) => point[0]), y = points.map((point) => point[1])
   const left = Math.min(...x), right = Math.max(...x), top = Math.min(...y), bottom = Math.max(...y)
   return { zoom: Math.min(7, Math.max(1, Math.min(450 / Math.max(right - left, 1), 300 / Math.max(bottom - top, 1)))), center: [(left + right) / 2, (top + bottom) / 2] }
@@ -65,13 +87,13 @@ const mapCenter = ref([320, 250])
 const userAdjusted = ref(false)
 function resetView() { zoom.value = defaultView.value.zoom; mapCenter.value = [...defaultView.value.center]; userAdjusted.value = false }
 watch(defaultView, () => { if (!userAdjusted.value) resetView() }, { immediate: true })
+function switchCity(city) { if (city.id !== activeCityId.value) { userAdjusted.value = false; activeCityId.value = city.id; nextTick(resetView) } }
 const mapTransform = computed(() => `translate(320 250) scale(${zoom.value}) translate(${-mapCenter.value[0]} ${-mapCenter.value[1]})`)
 // Nearby locations intentionally share a pin: the menu exposes every unit, without inventing geographic offsets.
 const clusters = computed(() => {
   const result = []
-  for (const unit of resolved.value) {
-    if (!validCoordinates(unit.location.longitude, unit.location.latitude)) continue
-    const [x, y] = project([Number(unit.location.longitude), Number(unit.location.latitude)])
+  for (const unit of cityUnits.value) {
+    const [x, y] = activeCity.value.project([Number(unit.location.longitude), Number(unit.location.latitude)])
     let group = result.find((item) => Math.hypot(item.x - x, item.y - y) < 22 / zoom.value)
     if (!group) { group = { x, y, units: [] }; result.push(group) }
     group.units.push(unit)
@@ -118,6 +140,8 @@ const offscreenCount = computed(() => clusters.value.reduce((sum, item) => sum +
 const pointers = new Map()
 let gesture = null
 let suppressClickUntil = 0
+let multiTouch = false
+let lastTouchPinAt = -Infinity
 const limitZoom = (value) => Math.min(20, Math.max(1, value))
 function svgPoint(event) {
   const matrix = mapSvg.value?.getScreenCTM()
@@ -136,6 +160,7 @@ function pointerDown(event) {
   const point = svgPoint(event)
   if (!point) return
   pointers.set(event.pointerId, point)
+  if (pointers.size > 1) multiTouch = true
   beginGesture()
 }
 function pointerMove(event) {
@@ -155,7 +180,7 @@ function pointerMove(event) {
   userAdjusted.value = true
   suppressClickUntil = performance.now() + 500
 }
-function pointerEnd(event) { pointers.delete(event.pointerId); beginGesture() }
+function pointerEnd(event) { pointers.delete(event.pointerId); if (!pointers.size) multiTouch = false; beginGesture() }
 function suppressDragClick(event) { if (performance.now() < suppressClickUntil) { event.preventDefault(); event.stopPropagation() } }
 function wheelZoom(event) {
   const point = svgPoint(event)
@@ -171,6 +196,15 @@ function wheelZoom(event) {
 function rememberFocus() { if (!selected.value && !cluster.value) previousFocus = document.activeElement }
 function openUnit(unit) { rememberFocus(); cluster.value = null; selected.value = unit }
 function openCluster(group) { rememberFocus(); if (group.units.length === 1) openUnit(group.units[0]); else cluster.value = group }
+function pinTouchEnd(event, group) {
+  if (event.pointerType !== 'touch' || multiTouch || pointers.size !== 1 || performance.now() < suppressClickUntil) return
+  lastTouchPinAt = performance.now()
+  openCluster(group)
+}
+function pinClick(event, group) {
+  if (event.detail !== 0 && performance.now() - lastTouchPinAt < 700) return
+  openCluster(group)
+}
 function openMissing() { rememberFocus(); cluster.value = { units: missing.value } }
 function close() { selected.value = null; cluster.value = null; nextTick(() => previousFocus?.focus?.()) }
 function onKey(event) {
@@ -206,9 +240,9 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="geo-map" @pointerenter="mapPointerEnter" @pointerleave="mapPointerLeave" @pointerdown="mapPointerDown" @wheel="mapActivity" @focusin="mapFocusIn" @focusout="mapFocusOut" @keydown="mapActivity" @click="mapActivity">
-    <div class="geo-map-heading"><span>武汉市 · 基层党委分布</span><small>滚轮 / 双指缩放 · 拖动地图 · 点击点位查看详情</small></div>
+    <div class="geo-map-heading"><span>{{ activeCity.name }}市 · 基层党委分布</span><small>滚轮 / 双指缩放 · 拖动地图 · 点击点位查看详情</small></div>
     <div class="geo-map-stage" @wheel.prevent="wheelZoom" @pointerdown="pointerDown" @pointermove="pointerMove" @pointerup="pointerEnd" @pointercancel="pointerEnd" @lostpointercapture="pointerEnd" @click.capture="suppressDragClick">
-    <svg ref="mapSvg" viewBox="0 0 640 500" class="geo-map-svg" role="group" aria-label="武汉市基层党委单位位置地图">
+    <svg ref="mapSvg" viewBox="0 0 640 500" class="geo-map-svg" role="group" :aria-label="`${activeCity.name}市基层党委单位位置地图`">
       <defs>
         <linearGradient id="geoLand" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#eaa15b" stop-opacity=".45"/><stop offset="1" stop-color="#b52c25" stop-opacity=".3"/></linearGradient>
         <filter id="geoGlow"><feGaussianBlur stdDeviation="3" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
@@ -216,12 +250,18 @@ onBeforeUnmount(() => {
       <g :transform="mapTransform">
       <path v-for="district in districts" :key="district.name" :d="district.path" class="geo-district" fill-rule="evenodd" vector-effect="non-scaling-stroke" />
       <text v-for="district in districts" :key="district.name + '-label'" :transform="`translate(${district.center[0]} ${district.center[1]}) scale(${1 / zoom})`" class="geo-district-label" font-size="8">{{ district.name }}</text>
-      <g v-for="(group, index) in labeledClusters" :key="index" class="geo-pin" :transform="`translate(${group.x} ${group.y}) scale(${1 / zoom})`" role="button" tabindex="0" :aria-label="`查看${group.units.map(unit => unit.unit_name).join('、')}，共${group.units.length}个单位`" @click="openCluster(group)" @keydown.enter.prevent="openCluster(group)" @keydown.space.prevent="openCluster(group)">
+      <g v-for="(group, index) in labeledClusters" :key="index" class="geo-pin" :transform="`translate(${group.x} ${group.y}) scale(${1 / zoom})`" role="button" tabindex="0" :aria-label="`查看${group.units.map(unit => unit.unit_name).join('、')}，共${group.units.length}个单位`" @pointerup="pinTouchEnd($event, group)" @click="pinClick($event, group)" @keydown.enter.prevent="openCluster(group)" @keydown.space.prevent="openCluster(group)">
         <circle class="geo-pin-hit" r="18"/><circle class="geo-pin-halo" r="11"/><circle class="geo-pin-dot" r="6"/><text v-if="group.units.length > 1" x="12" y="-9" class="geo-pin-count" font-size="12">{{ group.units.length }}</text>
         <text class="geo-pin-label" :x="group.labelX" :y="group.labelY" :text-anchor="group.labelAnchor" font-size="9"><tspan v-for="(line, lineIndex) in group.lines" :key="lineIndex" :x="group.labelX" :dy="lineIndex ? 14 : 0">{{ line }}</tspan></text>
       </g>
       </g>
     </svg>
+    </div>
+    <div v-if="previewCities.length" class="geo-city-previews" aria-label="切换城市地图">
+      <button v-for="city in previewCities" :key="city.id" class="geo-city-preview" type="button" :aria-label="`切换至${city.name}地图`" @click="switchCity(city)">
+        <span>{{ city.name }} <small>点击切换</small></span>
+        <svg viewBox="0 0 640 500" aria-hidden="true"><path v-for="district in city.districts" :key="district.name" :d="district.path" fill-rule="evenodd"/><circle v-for="(point, index) in city.points" :key="index" :cx="point[0]" :cy="point[1]" r="10"/></svg>
+      </button>
     </div>
     <div v-if="offscreenCount" class="geo-map-outside">{{ offscreenCount }} 个单位在视野外，可拖动或缩小地图查看</div>
     <div v-if="settings.debugMode && missing.length" class="geo-map-foot"><button type="button" @click="openMissing">待定位 {{ missing.length }} 家</button></div>
@@ -230,7 +270,7 @@ onBeforeUnmount(() => {
     <Teleport to="body">
       <div v-if="cluster || selected" class="geo-dialog-backdrop" @click.self="close">
         <section ref="dialog" class="geo-dialog" role="dialog" aria-modal="true" :aria-label="selected ? `${selected.unit_name}详情` : '单位列表'">
-          <div class="geo-dialog-top"><div><small>PARTY ORGANIZATION · WUHAN</small><h2>{{ selected ? selected.unit_name : '选择单位' }}</h2></div><button type="button" aria-label="关闭弹窗" @click="close">×</button></div>
+          <div class="geo-dialog-top"><div class="geo-dialog-heading"><img v-if="selected" :key="selected.unit_name" class="geo-unit-logo" :src="unitLogo(selected.unit_name)" :data-unit-name="selected.unit_name" alt="" @error="fallbackLogo"><div><small>PARTY ORGANIZATION · {{ activeCity.english }}</small><h2>{{ selected ? selected.unit_name : '选择单位' }}</h2></div></div><button type="button" aria-label="关闭弹窗" @click="close">×</button></div>
           <template v-if="selected">
             <p class="geo-full-name">{{ selected.location.full_name || selected.unit_name }}</p>
             <div class="geo-detail-grid">
@@ -241,7 +281,6 @@ onBeforeUnmount(() => {
               <div><span>党支部</span><strong>{{ selected.party_branch_count ?? '—' }} 个</strong></div>
               <div><span>党员</span><strong>{{ selected.party_member_count ?? '—' }} 人</strong></div>
             </div>
-            <div class="geo-detail-address"><p>地址：{{ selected.location.address || (settings.debugMode ? '待核实' : '—') }}</p><p>坐标（WGS84）：{{ validCoordinates(selected.location.longitude, selected.location.latitude) ? `${selected.location.longitude}, ${selected.location.latitude}` : (settings.debugMode ? '待定位' : '—') }}</p><p v-if="settings.debugMode">来源：{{ selected.location.source || '待核实' }} · {{ selected.location.status || '待核实' }}</p></div>
           </template>
           <template v-else>
             <p class="geo-full-name">相近点位或暂无坐标的单位，请选择查看详情。</p>
@@ -273,9 +312,19 @@ onBeforeUnmount(() => {
 .geo-map-foot { display: flex; justify-content: flex-end; align-items: center; gap: 5px; font-size: 9px; color: #dca78b; }
 .geo-map-foot button { border: 1px solid #e6a959; padding: 5px 8px; background: #8f231d; color: #ffe3b0; cursor: pointer; white-space: nowrap; }
 .geo-map-warning { color: #ffe1a0; font-size: 10px; }
+.geo-city-previews { position: absolute; z-index: 3; left: 2%; bottom: 3%; display: flex; gap: 6px; max-width: 90%; overflow-x: auto; }
+.geo-city-preview { display: flex; flex: 0 0 126px; flex-direction: column; width: 126px; height: 126px; padding: 6px; border: 1px solid #e8b565; border-radius: 4px; background: rgba(91, 23, 19, .93); color: #ffe6bf; cursor: pointer; text-align: left; box-shadow: 0 3px 14px rgba(39, 3, 5, .35); }
+.geo-city-preview:hover, .geo-city-preview:focus-visible { border-color: #fff1bb; outline: 2px solid #ffcf79; outline-offset: 1px; }
+.geo-city-preview span { display: flex; justify-content: space-between; font-size: 11px; font-weight: bold; }
+.geo-city-preview small { color: #e8bd91; font-size: 9px; font-weight: normal; }
+.geo-city-preview svg { flex: 1; width: 100%; min-height: 0; }
+.geo-city-preview path { fill: #b75a36; stroke: #f3c079; stroke-width: 3; }
+.geo-city-preview circle { fill: #fff3b7; stroke: #a52e20; stroke-width: 5; }
 .geo-dialog-backdrop { position: fixed; z-index: 1000; inset: 0; display: grid; place-items: center; padding: 20px; background: rgba(28, 4, 6, .75); }
 .geo-dialog { width: min(520px, 100%); max-height: 85vh; overflow: auto; padding: 24px; border: 1px solid #e8b565; border-radius: 6px; background: linear-gradient(135deg, #8b2020, #4f1016); color: #ffe5c0; box-shadow: 0 20px 70px #240204; }
 .geo-dialog-top { display: flex; align-items: start; justify-content: space-between; gap: 20px; padding-bottom: 14px; border-bottom: 1px solid #bd784c; }
+.geo-dialog-heading { display: flex; align-items: flex-end; min-width: 0; gap: 14px; }
+.geo-unit-logo { flex: 0 0 56px; width: 56px; height: 56px; padding: 4px; border: 1px solid rgba(255, 215, 149, .55); border-radius: 8px; background: #fff7e8; object-fit: contain; }
 .geo-dialog-top small { color: #d9a77c; font: 10px monospace; letter-spacing: 1px; }
 .geo-dialog-top h2 { margin: 6px 0 0; font-size: 23px; color: #fff0cf; }
 .geo-dialog-top button { border: 1px solid #c78859; background: transparent; color: #ffe2b1; width: 36px; height: 36px; cursor: pointer; font-size: 25px; }
@@ -283,6 +332,5 @@ onBeforeUnmount(() => {
 .geo-detail-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .geo-detail-grid div { display: flex; flex-direction: column; gap: 7px; padding: 12px; background: rgba(255, 196, 99, .08); }
 .geo-detail-grid span { color: #d8aa8a; font-size: 11px; }.geo-detail-grid strong { font-size: 15px; color: #ffe3a3; }
-.geo-detail-address { margin-top: 15px; padding: 12px; border-left: 2px solid #e2a35f; background: rgba(255, 195, 91, .07); font-size: 12px; line-height: 1.8; overflow-wrap: anywhere; }
 .geo-unit-list { display: grid; gap: 8px; }.geo-unit-list button { display: flex; justify-content: space-between; padding: 12px; border: 1px solid #bb7149; background: #71191b; color: #ffe0af; cursor: pointer; text-align: left; }.geo-unit-list button:hover { background: #a23828; }
 </style>

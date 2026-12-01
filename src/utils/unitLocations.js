@@ -1,12 +1,10 @@
 import { reactive, readonly } from 'vue'
+import { cityForCoordinates } from '@/config/cityAreas'
 
 export const LOCATION_KEY = 'partybuilding_unit_locations_v1'
 
 export function validCoordinates(longitude, latitude) {
-  if (longitude === '' || longitude == null || latitude === '' || latitude == null || !String(longitude).trim() || !String(latitude).trim()) return false
-  const lng = Number(longitude)
-  const lat = Number(latitude)
-  return Number.isFinite(lng) && Number.isFinite(lat) && lng >= 113.5 && lng <= 115.1 && lat >= 29.8 && lat <= 31.5
+  return Boolean(cityForCoordinates(longitude, latitude))
 }
 
 function readOverrides() {
@@ -27,7 +25,7 @@ function replaceState(value) {
 
 export function saveLocationOverride(unitName, value) {
   const name = String(unitName || '').trim()
-  if (!name || !validCoordinates(value.longitude, value.latitude)) throw new Error('请输入武汉范围内有效的 WGS84 经纬度。')
+  if (!name || !validCoordinates(value.longitude, value.latitude)) throw new Error('请输入已配置城市范围内有效的 WGS84 经纬度。')
   const next = { ...readOverrides(), [name]: { longitude: Number(value.longitude), latitude: Number(value.latitude), address: String(value.address || '').trim() } }
   try { localStorage.setItem(LOCATION_KEY, JSON.stringify(next)) } catch { throw new Error('无法保存位置，请检查浏览器本地存储。') }
   replaceState(next)
