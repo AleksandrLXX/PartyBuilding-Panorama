@@ -76,6 +76,17 @@ try {
   await send('Input.dispatchMouseEvent', { type: 'mouseWheel', x, y, deltaX: 0, deltaY: 120 })
   const wheelOut = await evaluate(`document.querySelector('.geo-map-svg > g').getAttribute('transform')`)
   assert.notEqual(wheelOut, wheelIn, 'mouse wheel zooms out')
+  for (const [dx, dy] of [[60, 0], [-60, 0], [0, 60], [0, -60]]) {
+    await reopenMap()
+    const before = await evaluate(`(() => { const m = document.querySelector('.geo-map-svg > g').getScreenCTM(); return { x: m.e, y: m.f } })()`)
+    await send('Input.dispatchMouseEvent', { type: 'mousePressed', x, y, button: 'left', buttons: 1, clickCount: 1 })
+    await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: x + dx, y: y + dy, button: 'left', buttons: 1 })
+    await send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: x + dx, y: y + dy, button: 'left', buttons: 0, clickCount: 1 })
+    const after = await evaluate(`(() => { const m = document.querySelector('.geo-map-svg > g').getScreenCTM(); return { x: m.e, y: m.f, dialog: !!document.querySelector('.geo-dialog') } })()`)
+    if (dx) assert.ok((after.x - before.x) * dx > 0, `mouse drag should move horizontally by ${dx}`)
+    if (dy) assert.ok((after.y - before.y) * dy > 0, `mouse drag should move vertically by ${dy}`)
+    assert.equal(after.dialog, false, 'drag should not open a unit')
+  }
   await reopenMap()
   await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [touch(x - 40, y, 1), touch(x + 40, y, 2)] })
   await send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [touch(x - 70, y, 1), touch(x + 70, y, 2)] })
@@ -104,7 +115,7 @@ try {
   assert.equal(largeScreen.hit, true, '4K pin is touchable')
   assert.equal(largeScreen.outside, false, '4K default view includes all known units')
   await send('Emulation.setDeviceMetricsOverride', { width: 1920, height: 1080, deviceScaleFactor: 1, mobile: false })
-  console.log('Mouse wheel, two-finger pinch, pan, reopen, touch-to-open and 4K fit passed')
+  console.log('Four-direction mouse pan, wheel, two-finger pinch, touch pan, reopen, touch-to-open and 4K fit passed')
   if (process.argv.includes('--screenshots')) {
     const image = await send('Page.captureScreenshot', { format: 'png' })
     await writeFile(join(tmpdir(), 'party-map-default.png'), Buffer.from(image.data, 'base64'))
