@@ -26,6 +26,8 @@ test('settings persistence, validation and data source precedence', async () => 
     const { getData } = await server.ssrLoadModule('/src/utils/getData.js')
     assert.equal(config.settings.carouselSeconds, 30)
     assert.equal(config.settings.fontFamily, 'system')
+    assert.match(config.FONT_OPTIONS[0].family, /^"Microsoft YaHei", "微软雅黑", "Local Noto Sans SC"/)
+    assert.equal(config.FONT_OPTIONS[0].label, '微软雅黑（默认）')
     assert.equal(config.settings.debugMode, false)
     assert.throws(() => config.saveSettings({ ...config.settings, carouselSeconds: 4 }), /5 至 3600/)
     assert.throws(() => config.saveSettings({ ...config.settings, apiBaseUrl: 'https://example.test/path' }), /域名及端口/)

@@ -2,6 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { getData } from '@/utils/getData'
 import WuhanMap from '@/components/WuhanMap.vue'
+import DashboardIcon from '@/components/DashboardIcon.vue'
 import { settings } from '@/config/settings'
 
 const summary = ref(null)
@@ -80,7 +81,7 @@ onMounted(async () => {
           <div class="work-panel-title"><span>★</span><h2>党支部</h2><small>职工 · 学生 · 离退休</small></div>
           <div class="branch-type-grid">
             <div v-for="(item, index) in branchTypes" :key="item.branch_type" class="branch-type-card">
-              <div class="branch-symbol">{{ ['✦', '◎', '❖'][index] || '✦' }}</div>
+              <div class="branch-symbol"><DashboardIcon :name="['staff', 'student', 'retired'][index] || 'staff'" /></div>
               <strong>{{ number(item.branch_count) }}<small> 个</small></strong><span>{{ item.branch_type }}</span>
             </div>
           </div>
@@ -92,19 +93,19 @@ onMounted(async () => {
         <div class="work-center-title"><span></span><h1>党建工作全景</h1><span></span></div>
         <div class="work-center-kpis">
           <div v-for="item in [
-            { label: '党委', value: summary?.party_committee_count, icon: '✦' },
-            { label: '党总支', value: summary?.party_general_branch_count, icon: '◎' },
-            { label: '党支部', value: summary?.party_branch_count, icon: '▤' },
-            { label: '党员', value: summary?.party_member_count, icon: '♟' },
+            { label: '党委', value: summary?.party_committee_count, icon: 'committee' },
+            { label: '党总支', value: summary?.party_general_branch_count, icon: 'general' },
+            { label: '党支部', value: summary?.party_branch_count, icon: 'branch' },
+            { label: '党员', value: summary?.party_member_count, icon: 'member' },
           ]" :key="item.label" class="work-center-kpi">
-            <span class="center-kpi-icon">{{ item.icon }}</span><div><span>{{ item.label }}</span><strong>{{ number(item.value) }}</strong></div>
+            <span class="center-kpi-icon"><DashboardIcon :name="item.icon" /></span><div><span>{{ item.label }}</span><strong>{{ number(item.value) }}</strong></div>
           </div>
         </div>
         <div class="work-map"><WuhanMap :units="units" :locations="locations" :location-error="locationError" /></div>
         <div class="work-map-base"><span></span><i></i><span></span></div>
         <div class="work-groups">
-          <div v-for="item in [{ name: '统战组织', icon: '✥' }, { name: '工会', icon: '❖' }, { name: '团委', icon: '✦' }, { name: '妇工委', icon: '◎' }]" :key="item.name" class="work-group">
-            <div>{{ item.icon }}</div><b>{{ item.name }}</b><span>数据待接入</span>
+          <div v-for="item in [{ name: '统战组织', icon: 'united' }, { name: '工会', icon: 'union' }, { name: '团委', icon: 'youth' }, { name: '妇工委', icon: 'women' }]" :key="item.name" class="work-group">
+            <div><DashboardIcon :name="item.icon" /></div><b>{{ item.name }}</b><span>数据待接入</span>
           </div>
         </div>
       </section>

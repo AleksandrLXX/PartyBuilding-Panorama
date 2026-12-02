@@ -142,7 +142,7 @@ function reset() {
           <label for="font-family">大屏字体</label>
           <select id="font-family" v-model="form.fontFamily"><option v-for="font in FONT_OPTIONS" :key="font.value" :value="font.value">{{ font.label }}</option></select>
           <div class="font-preview" :style="{ fontFamily: selectedFont.family }"><small>字体预览 · {{ selectedFont.label }}</small><p>党建引领聚合力　科技创新谱新篇</p><span>武汉分院党建数据全景 0123456789</span></div>
-          <p class="font-hint">字体文件随项目部署，无需连接外部字体服务；选择后点击保存设置。</p>
+          <p class="font-hint">默认优先使用设备已安装的微软雅黑；若未安装，自动使用随项目部署的思源黑体。其他字体也随项目离线部署；选择后点击保存设置。</p>
         </section>
 
         <section v-show="activeTab === 'debug'" class="settings-card">

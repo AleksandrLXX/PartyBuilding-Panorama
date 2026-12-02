@@ -11,7 +11,7 @@ export const DEFAULT_SETTINGS = Object.freeze({
 })
 
 export const FONT_OPTIONS = Object.freeze([
-  { value: 'system', label: '系统默认', family: '"Microsoft YaHei", sans-serif' },
+  { value: 'system', label: '微软雅黑（默认）', family: '"Microsoft YaHei", "微软雅黑", "Local Noto Sans SC", sans-serif' },
   { value: 'noto-sans', label: '思源黑体 · Noto Sans SC', family: '"Local Noto Sans SC", "Microsoft YaHei", sans-serif' },
   { value: 'noto-serif', label: '思源宋体 · Noto Serif SC', family: '"Local Noto Serif SC", "Microsoft YaHei", serif' },
   { value: 'zcool-xiaowei', label: '站酷小薇体 · ZCOOL XiaoWei', family: '"Local ZCOOL XiaoWei", "Microsoft YaHei", serif' },
