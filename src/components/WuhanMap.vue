@@ -57,8 +57,17 @@ function mapFocusOut(event) { if (!event.currentTarget.contains(event.relatedTar
 function mapActivity() { pauseForMap(); scheduleMapResume() }
 function clearMapInteraction() { activePointers.clear(); hoveringMap = false; focusingMap = false; scheduleMapResume() }
 let previousFocus = null
-function prepareCity(city) {
-  const allPoints = city.geojson.features.flatMap((feature) => feature.geometry.coordinates.flat(Infinity))
+// Reuse the city boundaries for geographical context, but fit the view to the selected district.
+const MAP_REGIONS = [
+  { id: 'wuchang', cityId: 'wuhan', name: '武昌区' },
+  { id: 'hongshan', cityId: 'wuhan', name: '洪山区' },
+  { id: 'changsha-county', cityId: 'changsha', name: '长沙县' },
+]
+function prepareCity(region) {
+  const city = MAP_CITIES.find((item) => item.id === region.cityId)
+  const focus = city.geojson.features.find((feature) => feature.properties.name === region.name)
+  if (!focus) throw new Error(`地图边界缺少${region.name}`)
+  const allPoints = focus.geometry.coordinates.flat(Infinity)
   const xs = allPoints.filter((_, index) => index % 2 === 0), ys = allPoints.filter((_, index) => index % 2 === 1)
   const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys)
   // The same approximate projection is applied to district boundaries and pins.
@@ -74,9 +83,9 @@ function prepareCity(city) {
     const polygons = feature.geometry.type === 'Polygon' ? [feature.geometry.coordinates] : feature.geometry.coordinates
     return polygons.map((polygon) => polygon.map((ring) => ring.map((point, index) => `${index ? 'L' : 'M'}${project(point).map((v) => v.toFixed(2)).join(' ')}`).join('') + 'Z').join('')).join('')
   }
-  return { ...city, project, districts: city.geojson.features.map((feature) => ({ name: feature.properties.name, path: pathFor(feature), center: project(feature.properties.centroid || feature.properties.center) })) }
+  return { ...region, english: city.english, project, districts: city.geojson.features.map((feature) => ({ name: feature.properties.name, focused: feature === focus, path: pathFor(feature), center: project(feature.properties.centroid || feature.properties.center) })) }
 }
-const cities = MAP_CITIES.map(prepareCity)
+const cities = MAP_REGIONS.map(prepareCity)
 const activeCityId = ref(cities[0].id)
 const activeCity = computed(() => cities.find((city) => city.id === activeCityId.value) || cities[0])
 const districts = computed(() => activeCity.value.districts)
@@ -84,14 +93,14 @@ const districts = computed(() => activeCity.value.districts)
 const sideColors = ['#62171a', '#68191a', '#6e1b1a', '#741d1b', '#7b211c', '#82241d', '#8a2920', '#932e22', '#9c3425', '#a63b29', '#b0432c', '#ba4c31', '#c55636', '#d2633d']
 const resolved = computed(() => props.units.map((unit) => ({ ...unit, location: resolveLocation(unit.unit_name, props.locations) })))
 const missing = computed(() => resolved.value.filter((unit) => !validCoordinates(unit.location.longitude, unit.location.latitude)))
-const cityUnits = computed(() => resolved.value.filter((unit) => cityForCoordinates(unit.location.longitude, unit.location.latitude)?.id === activeCityId.value))
+const cityUnits = computed(() => resolved.value.filter((unit) => cityForCoordinates(unit.location.longitude, unit.location.latitude)?.id === activeCity.value.cityId))
 const photoIndex = ref(0)
 const photoHovering = ref(false)
 watch(activeCityId, () => { photoIndex.value = 0; photoHovering.value = false })
 let photoTimer
 const previewCities = computed(() => cities.filter((city) => city.id !== activeCityId.value).map((city) => ({
   ...city,
-  points: resolved.value.filter((unit) => cityForCoordinates(unit.location.longitude, unit.location.latitude)?.id === city.id)
+  points: resolved.value.filter((unit) => cityForCoordinates(unit.location.longitude, unit.location.latitude)?.id === city.cityId)
     .map((unit) => city.project([Number(unit.location.longitude), Number(unit.location.latitude)])),
 })))
 // Start with the entire city visible; clustered institutions can be explored by zooming in.
@@ -133,7 +142,7 @@ const featuredUnit = computed(() => {
   return { unit, x, y, cardX, cardY }
 })
 // Keep dense central district names from obscuring the interactive unit markers.
-const visibleDistrictLabels = computed(() => districts.value.filter((district) =>
+const visibleDistrictLabels = computed(() => districts.value.filter((district) => district.focused &&
   visibleClusters.value.every((group) => Math.hypot(district.center[0] - group.x, district.center[1] - group.y) * zoom.value > 36)))
 // Position labels in the unzoomed SVG coordinate space, without moving geographic pins.
 const labeledClusters = computed(() => {
@@ -274,16 +283,17 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="geo-map" @pointerenter="mapPointerEnter" @pointerleave="mapPointerLeave" @pointerdown="mapPointerDown" @wheel="mapActivity" @focusin="mapFocusIn" @focusout="mapFocusOut" @keydown="mapActivity" @click="mapActivity">
-    <div class="geo-map-heading"><span>{{ activeCity.name }}市 · 基层党委分布</span><small>滚轮 / 双指缩放 · 拖动地图 · 点击点位查看详情</small></div>
+    <div class="geo-map-heading"><span>{{ activeCity.name }} · 基层党委分布</span><small>滚轮 / 双指缩放 · 拖动地图 · 点击点位查看详情</small></div>
     <div class="geo-map-stage" @wheel.prevent="wheelZoom" @pointerdown="pointerDown" @pointermove="pointerMove" @pointerup="pointerEnd" @pointercancel="pointerEnd" @lostpointercapture="pointerEnd" @click.capture="suppressDragClick">
     <div class="geo-radar" aria-hidden="true"><i></i></div>
-    <svg ref="mapSvg" viewBox="0 0 640 500" class="geo-map-svg" role="group" :aria-label="`${activeCity.name}市基层党委单位位置地图`">
+    <svg ref="mapSvg" viewBox="0 0 640 500" class="geo-map-svg" role="group" :aria-label="`${activeCity.name}基层党委单位位置地图`">
       <defs>
-        <linearGradient id="geoLand" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#b8583b"/><stop offset=".48" stop-color="#a6392d"/><stop offset="1" stop-color="#8d2722"/></linearGradient>
+        <linearGradient id="geoLand" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe39a"/><stop offset=".55" stop-color="#ffc75c"/><stop offset="1" stop-color="#ed923a"/></linearGradient>
       </defs>
       <g :transform="mapTransform">
-      <g v-for="(color, index) in sideColors" :key="`depth-${index}`" class="geo-depth" :transform="`translate(0 ${(sideColors.length - index) * 3 / zoom})`" :fill="color" :stroke="color" :stroke-width="3.2 / zoom" aria-hidden="true"><path v-for="district in districts" :key="district.name" :d="district.path" fill-rule="evenodd"/></g>
-      <path v-for="district in districts" :key="district.name" :d="district.path" class="geo-district" fill-rule="evenodd" vector-effect="non-scaling-stroke" />
+      <path v-for="district in districts.filter(item => !item.focused)" :key="district.name" :d="district.path" class="geo-district geo-district-context" fill-rule="evenodd" vector-effect="non-scaling-stroke" />
+      <g v-for="(color, index) in sideColors" :key="`depth-${index}`" class="geo-depth" :transform="`translate(0 ${(sideColors.length - index) * 1.5 / zoom})`" :fill="color" :stroke="color" :stroke-width="2 / zoom" aria-hidden="true"><path v-for="district in districts.filter(item => item.focused)" :key="district.name" :d="district.path" fill-rule="evenodd"/></g>
+      <path v-for="district in districts.filter(item => item.focused)" :key="district.name" :d="district.path" class="geo-district geo-district-focus" fill-rule="evenodd" vector-effect="non-scaling-stroke" />
       <text v-for="district in visibleDistrictLabels" :key="district.name + '-label'" :transform="`translate(${district.center[0]} ${district.center[1]}) scale(${1 / zoom})`" class="geo-district-label" font-size="8">{{ district.name }}</text>
       <g v-for="(group, index) in labeledClusters" :key="index" class="geo-pin" :transform="`translate(${group.x} ${group.y}) scale(${1 / zoom})`" role="button" tabindex="0" :aria-label="`查看${group.units.map(unit => unit.unit_name).join('、')}，共${group.units.length}个单位`" @pointerup="pinTouchEnd($event, group)" @click="pinClick($event, group)" @keydown.enter.prevent="openCluster(group)" @keydown.space.prevent="openCluster(group)">
         <circle class="geo-pin-hit" r="18"/><ellipse class="geo-pin-platform" rx="24" ry="13"/><ellipse class="geo-pin-orbit" rx="17" ry="9"/><ellipse class="geo-pin-orbit geo-pin-orbit-inner" rx="12" ry="6"/><circle class="geo-pin-pulse" r="15"/><circle class="geo-pin-halo" r="11"/><circle class="geo-pin-dot" r="6"/><text v-if="group.units.length > 1" x="12" y="-9" class="geo-pin-count" font-size="12">{{ group.units.length }}</text>
@@ -301,10 +311,10 @@ onBeforeUnmount(() => {
       </g>
     </svg>
     </div>
-    <div v-if="previewCities.length" class="geo-city-previews" aria-label="切换城市地图">
+    <div v-if="previewCities.length" class="geo-city-previews" aria-label="切换区域地图">
       <button v-for="city in previewCities" :key="city.id" class="geo-city-preview" type="button" :aria-label="`切换至${city.name}地图`" @click="switchCity(city)">
         <span>{{ city.name }} <small>点击切换</small></span>
-        <svg viewBox="0 0 640 500" aria-hidden="true"><path v-for="district in city.districts" :key="district.name" :d="district.path" fill-rule="evenodd"/><circle v-for="(point, index) in city.points" :key="index" :cx="point[0]" :cy="point[1]" r="10"/></svg>
+        <svg viewBox="0 0 640 500" aria-hidden="true"><path v-for="district in city.districts.filter(item => !item.focused)" :key="district.name" :d="district.path" class="preview-context" fill-rule="evenodd"/><path v-for="district in city.districts.filter(item => item.focused)" :key="district.name" :d="district.path" class="preview-focus" fill-rule="evenodd"/><circle v-for="(point, index) in city.points" :key="index" :cx="point[0]" :cy="point[1]" r="10"/></svg>
       </button>
     </div>
     <div v-if="offscreenCount" class="geo-map-outside">{{ offscreenCount }} 个单位在视野外，可拖动或缩小地图查看</div>
@@ -340,7 +350,7 @@ onBeforeUnmount(() => {
 .geo-map { position: relative; display: flex; flex-direction: column; min-height: 0; height: 100%; color: #ffe4ba; }
 .geo-map-heading { position: absolute; z-index: 2; top: 2%; left: 1%; display: flex; flex-direction: column; gap: 4px; color: #ffda92; font-size: 13px; letter-spacing: 1px; pointer-events: none; }
 .geo-map-heading small { color: #d7a185; font-size: 10px; letter-spacing: 0; }
-.geo-map-stage { position: relative; flex: 1; min-height: 0; overflow: hidden; touch-action: none; cursor: grab; user-select: none; background: radial-gradient(ellipse at 54% 46%, rgba(201, 60, 33, .18), transparent 58%), linear-gradient(145deg, rgba(91, 14, 18, .24), rgba(71, 8, 15, .12)); }
+.geo-map-stage { position: relative; flex: 1; min-height: 0; overflow: hidden; touch-action: none; cursor: grab; user-select: none; background: url('/design-theme/prototype/orbit.png') center / 90% 90% no-repeat, url('/design-theme/prototype/base.png') center bottom / 80% auto no-repeat, radial-gradient(ellipse at 54% 46%, rgba(201, 60, 33, .18), transparent 58%); }
 .geo-map-stage:active { cursor: grabbing; }
 .geo-radar { position: absolute; inset: 5%; overflow: hidden; pointer-events: none; background: repeating-linear-gradient(0deg, transparent 0 31px, rgba(255, 202, 139, .04) 32px), repeating-linear-gradient(90deg, transparent 0 31px, rgba(255, 202, 139, .04) 32px); }
 .geo-radar::before, .geo-radar::after { position: absolute; inset: 14%; border: 1px dashed rgba(255, 209, 146, .2); border-radius: 50%; content: ''; }
@@ -348,8 +358,10 @@ onBeforeUnmount(() => {
 .geo-radar i { position: absolute; inset: 8%; border-radius: 50%; background: conic-gradient(from 220deg, transparent 0 75%, rgba(255, 198, 129, .16) 99%, transparent 100%); animation: geo-scan 18s linear infinite; }
 .geo-map-svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: hidden; transform: scale(1.18); transform-origin: center; }
 .geo-depth { stroke-linejoin: round; pointer-events: none; }
-.geo-district { fill: url(#geoLand); stroke: #f0c491; stroke-width: 1.15; stroke-linejoin: round; }
-.geo-district-label { fill: #fff0d3; text-anchor: middle; pointer-events: none; paint-order: stroke; stroke: #7d2420; stroke-width: 2; stroke-linejoin: round; }
+.geo-district { stroke-linejoin: round; pointer-events: none; }
+.geo-district-context { fill: rgba(139, 34, 24, .12); stroke: rgba(255, 190, 96, .24); stroke-width: .8; }
+.geo-district-focus { fill: url(#geoLand); stroke: #ffe3a2; stroke-width: 1.5; filter: drop-shadow(0 0 8px rgba(255, 183, 70, .35)); }
+.geo-district-label { fill: #fff5d8; font-weight: bold; text-anchor: middle; pointer-events: none; paint-order: stroke; stroke: #a54b27; stroke-width: 2; stroke-linejoin: round; }
 .geo-pin { cursor: pointer; outline: none; }
 .geo-pin-hit { fill: transparent; }
 .geo-pin-platform { fill: rgba(255, 194, 110, .1); stroke: rgba(255, 211, 147, .4); stroke-width: .8; pointer-events: none; }
@@ -382,14 +394,15 @@ onBeforeUnmount(() => {
 .geo-city-preview span { display: flex; justify-content: space-between; font-size: 11px; font-weight: bold; }
 .geo-city-preview small { color: #e8bd91; font-size: 9px; font-weight: normal; }
 .geo-city-preview svg { flex: 1; width: 100%; min-height: 0; }
-.geo-city-preview path { fill: #b75a36; stroke: #f3c079; stroke-width: 3; }
+.geo-city-preview .preview-context { fill: rgba(143, 49, 29, .3); stroke: rgba(243, 192, 121, .25); stroke-width: 2; }
+.geo-city-preview .preview-focus { fill: #ffc966; stroke: #ffe2a2; stroke-width: 3; }
 .geo-city-preview circle { fill: #fff3b7; stroke: #a52e20; stroke-width: 5; }
 .geo-dialog-backdrop { position: fixed; z-index: 1000; inset: 0; display: grid; place-items: center; padding: 20px; background: rgba(28, 4, 6, .75); }
 .geo-dialog { width: min(520px, 100%); max-height: 85vh; overflow: auto; padding: 24px; border: 1px solid #e8b565; border-radius: 6px; background: linear-gradient(135deg, #8b2020, #4f1016); color: #ffe5c0; box-shadow: 0 20px 70px #240204; }
 .geo-dialog-top { display: flex; align-items: start; justify-content: space-between; gap: 20px; padding-bottom: 14px; border-bottom: 1px solid #bd784c; }
 .geo-dialog-heading { display: flex; align-items: flex-end; min-width: 0; gap: 14px; }
 .geo-unit-logo { flex: 0 0 56px; width: 56px; height: 56px; padding: 4px; border: 1px solid rgba(255, 215, 149, .55); border-radius: 8px; background: #fff7e8; object-fit: contain; }
-.geo-dialog-top small { color: #d9a77c; font: 10px monospace; letter-spacing: 1px; }
+.geo-dialog-top small { color: #d9a77c; font-size: 10px; letter-spacing: 1px; }
 .geo-dialog-top h2 { margin: 6px 0 0; font-size: 23px; color: #fff0cf; }
 .geo-dialog-top button { border: 1px solid #c78859; background: transparent; color: #ffe2b1; width: 36px; height: 36px; cursor: pointer; font-size: 25px; }
 .geo-full-name { margin: 15px 0; color: #edbe97; font-size: 13px; }

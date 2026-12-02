@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#b70905" />
+    <meta
+      name="description"
+      content="中国科学院武汉分院系统单位党建数据可视化驾驶舱"
+    />
+    <title>党建数据分析平台 · 武汉分院</title>
+    <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="original.css" />
+  </head>
+  <body>
+    <div id="stage">
+      <header class="masthead">
+        <div class="brand">
+          <div class="seal">★</div>
+          <div><b>中国科学院武汉分院</b><span>WUHAN BRANCH · CAS</span></div>
+        </div>
+        <div class="title">
+          <div class="eyebrow">凝心铸魂 · 强基赋能 · 创新致远</div>
+          <h1>党建数据分析平台</h1>
+          <div class="title-rule">
+            <i></i><span>PARTY BUILDING DATA COMMAND CENTER</span><i></i>
+          </div>
+        </div>
+        <div class="clock">
+          <b id="clock">--:--:--</b><span id="date"></span>
+        </div>
+      </header>
+      <nav class="navigation" aria-label="大屏视图">
+        <div class="nav-tabs">
+          <button data-view="home">首页</button
+          ><button data-view="network">组织建设</button
+          ><button class="active" data-view="overview">党建工作</button
+          ><button data-view="cases">先进案例</button
+          ><button data-view="groups">群团</button>
+        </div>
+        <div class="tools">
+          <label class="select-wrap"
+            ><span>单位</span
+            ><select id="unitSelect" aria-label="筛选单位">
+              <option value="all">全部单位</option>
+            </select></label
+          ><button class="subtle" id="dataBtn">数据说明</button
+          ><button
+            class="icon-btn"
+            id="fullBtn"
+            title="进入全屏"
+            aria-label="进入全屏"
+          >
+            ⛶
+          </button>
+        </div>
+      </nav>
+      <section class="kpis" id="kpis" aria-label="核心指标"></section>
+      <main class="dashboard">
+        <aside class="column left-column">
+          <section class="panel committee">
+            <div class="panel-head">
+              <h2>基层党委</h2>
+              <span id="committeeScope">单位明细</span>
+            </div>
+            <div class="committee-table" id="committeeTable"></div>
+          </section>
+          <section class="panel general">
+            <div class="panel-head">
+              <h2>党总支</h2>
+              <span>按单位统计</span>
+            </div>
+            <div id="generalChart" class="general-chart"></div>
+          </section>
+          <section class="panel branch">
+            <div class="panel-head">
+              <h2>党支部</h2>
+              <span>分类专项统计</span>
+            </div>
+            <div class="split-chart" id="branchChart"></div>
+            <div class="panel-note">分类合计130个 · 单位明细合计125个</div>
+          </section>
+        </aside>
+        <section class="column center-column">
+          <section class="map-panel" id="centerPanel">
+            <div class="map-heading">
+              <div>
+                <span class="eyebrow" id="centerEyebrow"
+                  >REGIONAL ORGANIZATION NETWORK</span
+                >
+                <h2 id="centerTitle">武昌片区 · 组织分布</h2>
+              </div>
+              <button id="tourBtn" class="tour-btn">
+                <span>▷</span> 点位轮播
+              </button>
+            </div>
+            <div id="centerContent"></div>
+            <div class="map-caption" id="mapCaption">
+              <span>◆ 武昌区</span><span>◉ 园区方位示意</span
+              ><span>点击单位查看组织画像</span>
+            </div>
+            <div id="profile" class="profile"></div>
+          </section>
+          <section class="group-panel">
+            <div class="group-heading">
+              <span>同心聚力</span><small>群团与统战</small>
+            </div>
+            <div class="group-buttons" id="groupButtons"></div>
+          </section>
+        </section>
+        <aside class="column right-column">
+          <section class="panel members">
+            <div class="panel-head">
+              <h2>党员情况</h2>
+              <button class="text-btn" id="sortBtn">人数排序 ⇅</button>
+            </div>
+            <div class="member-bars" id="memberChart"></div>
+          </section>
+          <section class="panel ages">
+            <div class="panel-head">
+              <h2>党员年龄结构</h2>
+              <span>系统专项 · 1,660人</span>
+            </div>
+            <div id="ageChart"></div>
+          </section>
+          <section class="panel jobs">
+            <div class="panel-head">
+              <h2>在职党员结构</h2>
+              <span>系统专项 · 1,560人</span>
+            </div>
+            <div class="split-chart" id="jobChart"></div>
+            <div class="panel-note">占比按岗位人数重算</div>
+          </section>
+        </aside>
+      </main>
+      <footer>
+        <div>
+          <span class="footer-diamond">◆</span> 以高质量党建引领高水平科技创新
+        </div>
+        <div>
+          数据版本 <b>2026.11.20</b
+          ><span class="footer-sep">|</span>来源：需求方工作表<span
+            class="footer-sep"
+            >|</span
+          ><button id="qualityBtn">统计口径待核对 <b>4</b></button>
+        </div>
+      </footer>
+    </div>
+    <dialog id="modal">
+      <div class="modal-top">
+        <div>
+          <span class="eyebrow">DATA & ORGANIZATION</span>
+          <h2 id="modalTitle"></h2>
+        </div>
+        <button id="closeModal" class="icon-btn" aria-label="关闭">×</button>
+      </div>
+      <div id="modalBody"></div>
+    </dialog>
+    <div id="tooltip" role="tooltip"></div>
+    <div id="toast" role="status"></div>
+    <script src="data.js"></script>
+    <script src="app.js"></script>
+  </body>
+</html>

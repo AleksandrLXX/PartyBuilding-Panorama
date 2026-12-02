@@ -55,7 +55,7 @@ try {
     const details = dialog.textContent.includes('党委委员') && !dialog.textContent.includes('地址：') && !dialog.textContent.includes('坐标') && ['png', 'jpg', 'jpeg', 'webp', 'svg'].some(ext => logoName === '分院机关.' + ext);
     const paused = document.querySelector('.carousel-interval')?.textContent.includes('暂停轮播');
     document.querySelector('.geo-dialog-top button').click();
-    const preview = document.querySelector('[aria-label="切换至长沙地图"]'); const missing = !!preview; preview?.click(); await wait();
+    const preview = document.querySelector('[aria-label="切换至长沙县地图"]'); const missing = !!preview; preview?.click(); await wait();
     const changshaPin = [...document.querySelectorAll('.geo-pin')].find(el => el.getAttribute('aria-label').includes('亚热带所'));
     const missingList = !!changshaPin && document.querySelector('.geo-map-heading').textContent.includes('长沙');
     location.hash = '#/settings'; await until(() => document.querySelector('.location-unit select option[value="分院机关"]')); document.querySelectorAll('.settings-tabs button')[2].click();

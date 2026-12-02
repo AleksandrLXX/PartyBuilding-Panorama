@@ -1,0 +1,14 @@
+{
+  "name": "party-dashboard-frontend",
+  "version": "1.0.0",
+  "private": true,
+  "description": "党建可视化大屏：原始AE风格复原版前端工程",
+  "type": "module",
+  "scripts": {
+    "dev": "node server.mjs",
+    "start": "node server.mjs"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

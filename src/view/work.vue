@@ -16,6 +16,13 @@ const locations = ref([])
 const locationError = ref('')
 const number = (value) => Number(value || 0).toLocaleString('zh-CN')
 const max = (rows, key) => Math.max(1, ...rows.map((row) => Number(row[key]) || 0))
+const generalLabel = (name) => ({ 分院机关: '机关', 文献中心: '文献', 亚热带所: '亚热带', 水生态所: '水生态' }[name] || name)
+const ageAxis = computed(() => {
+  const maximum = max(ages.value, 'member_count')
+  const magnitude = 10 ** Math.floor(Math.log10(maximum / 2))
+  const step = [1, 2, 2.5, 5, 10].find((factor) => factor * magnitude >= maximum / 2) * magnitude
+  return { maximum: step * 2, ticks: [0, step, step * 2] }
+})
 const ageTotal = computed(() => ages.value.reduce((sum, item) => sum + Number(item.member_count || 0), 0))
 const branchTypes = computed(() => branches.value.filter((item) => !item.branch_type.includes('合计')))
 const branchTotal = computed(() => branchTypes.value.reduce((sum, item) => sum + Number(item.branch_count || 0), 0))
@@ -71,9 +78,10 @@ onMounted(async () => {
         </section>
         <section class="work-panel">
           <div class="work-panel-title"><span>★</span><h2>党总支</h2><small>系统单位党总支分布</small></div>
-          <div class="work-bars compact-bars">
-            <div v-for="unit in units" :key="unit.unit_name" class="work-bar-row">
-              <span>{{ unit.unit_name }}</span><div class="work-bar-track"><i :style="{ width: `${Number(unit.party_general_branch_count) / max(units, 'party_general_branch_count') * 100}%` }"></i></div><b>{{ unit.party_general_branch_count }}<small> 个</small></b>
+          <div class="general-chart" role="img" :aria-label="`各单位党总支数量：${units.map(unit => `${unit.unit_name} ${number(unit.party_general_branch_count)}个`).join('，')}`">
+            <div v-for="unit in units" :key="unit.unit_name" class="general-column" :title="`${unit.unit_name}：${number(unit.party_general_branch_count)}个`">
+              <div class="general-column-plot"><b>{{ number(unit.party_general_branch_count) }}</b><i :style="{ height: `${Math.max(0, Number(unit.party_general_branch_count) || 0) / max(units, 'party_general_branch_count') * 75}%` }"></i></div>
+              <span>{{ generalLabel(unit.unit_name) }}</span>
             </div>
           </div>
         </section>
@@ -98,11 +106,10 @@ onMounted(async () => {
             { label: '党支部', value: summary?.party_branch_count, icon: 'branch' },
             { label: '党员', value: summary?.party_member_count, icon: 'member' },
           ]" :key="item.label" class="work-center-kpi">
-            <span class="center-kpi-icon"><DashboardIcon :name="item.icon" /></span><div><span>{{ item.label }}</span><strong>{{ number(item.value) }}</strong></div>
+            <span class="center-kpi-icon" :class="`center-kpi-icon--${item.icon}`" aria-hidden="true"></span><div><span>{{ item.label }}</span><strong>{{ number(item.value) }}</strong></div>
           </div>
         </div>
         <div class="work-map"><WuhanMap :units="units" :locations="locations" :location-error="locationError" /></div>
-        <div class="work-map-base"><span></span><i></i><span></span></div>
         <div class="work-groups">
           <div v-for="item in [{ name: '统战组织', icon: 'united' }, { name: '工会', icon: 'union' }, { name: '团委', icon: 'youth' }, { name: '妇工委', icon: 'women' }]" :key="item.name" class="work-group">
             <div><DashboardIcon :name="item.icon" /></div><b>{{ item.name }}</b><span>数据待接入</span>
@@ -122,9 +129,15 @@ onMounted(async () => {
         </section>
         <section class="work-panel">
           <div class="work-panel-title"><span>★</span><h2>党员年龄结构</h2><small>源表分年龄段统计</small></div>
-          <div class="work-bars age-bars">
-            <div v-for="item in ages" :key="item.age_group" class="work-bar-row">
-              <span>{{ item.age_group }}</span><div class="work-bar-track"><i :style="{ width: `${Number(item.member_count) / max(ages, 'member_count') * 100}%` }"></i></div><b>{{ number(item.member_count) }}<small> 人</small></b>
+          <div class="age-chart" role="img" :aria-label="`党员年龄分布：${ages.map(item => `${item.age_group} ${number(item.member_count)}人`).join('，')}`">
+            <div class="age-chart-plot">
+              <div v-for="tick in ageAxis.ticks" :key="tick" class="age-chart-tick" :style="{ bottom: `${tick / ageAxis.maximum * 100}%` }"><span>{{ number(tick) }}</span></div>
+              <div class="age-chart-columns">
+                <div v-for="item in ages" :key="item.age_group" class="age-chart-column" :title="`${item.age_group}：${number(item.member_count)}人`">
+                  <div class="age-chart-bar" :style="{ height: `${Math.max(0, Number(item.member_count) || 0) / ageAxis.maximum * 100}%` }"><span class="age-chart-value">{{ number(item.member_count) }}</span></div>
+                  <span class="age-chart-label">{{ item.age_group }}</span>
+                </div>
+              </div>
             </div>
           </div>
           <div v-if="settings.debugMode" class="work-alert">年龄区块合计 {{ number(ageTotal) }} 人，与汇总党员数 {{ number(summary?.party_member_count) }} 人的统计范围待核对。</div>

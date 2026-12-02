@@ -100,7 +100,7 @@ try {
     const apiWins = window.__fetches.some(url => url === 'http://127.0.0.1:5555/api/dashboard/home_metrics')
     await new Promise(resolve => setTimeout(resolve, 5500))
     const rotates = location.hash === '#/organization'
-    document.querySelector('.settings-link').click()
+    for (let i = 0; i < 5; i++) document.querySelector('.settings-hotspot').click()
     await waitFor('#carousel-seconds')
     await tick()
     const restored = document.querySelector('#carousel-seconds').value === '5' && document.querySelector('input[value="api"]').checked

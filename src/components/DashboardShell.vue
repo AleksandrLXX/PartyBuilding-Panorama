@@ -1,7 +1,6 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, provide, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { formatNow } from '@/utils/format'
 import { settings } from '@/config/settings'
 
 const router = useRouter()
@@ -15,13 +14,24 @@ const pages = [
 ]
 const currentIndex = computed(() => pages.findIndex((page) => page.path === route.path))
 const isSettingsPage = computed(() => route.path === '/settings')
-const currentTime = ref(formatNow())
 const dialogOpen = ref(false)
 const mapInteracting = ref(false)
 provide('setDashboardDialogOpen', (value) => { dialogOpen.value = value })
 provide('setDashboardMapInteracting', (value) => { mapInteracting.value = value })
-let clockTimer
 let carouselTimer
+let cornerClicks = 0
+let lastCornerClick = 0
+
+function openSettingsFromCorner() {
+  const now = Date.now()
+  cornerClicks = now - lastCornerClick <= 1500 ? cornerClicks + 1 : 1
+  lastCornerClick = now
+  if (cornerClicks === 5) {
+    cornerClicks = 0
+    lastCornerClick = 0
+    if (!isSettingsPage.value) router.push('/settings')
+  }
+}
 
 function moveTo(index) {
   const next = pages[(index + pages.length) % pages.length]
@@ -35,14 +45,13 @@ function startCarousel() {
 }
 
 watch([() => route.path, () => settings.carouselEnabled, () => settings.carouselSeconds, dialogOpen, mapInteracting], startCarousel, { flush: 'sync' })
+watch(() => route.path, () => { cornerClicks = 0; lastCornerClick = 0 })
 
 onMounted(() => {
-  clockTimer = setInterval(() => { currentTime.value = formatNow() }, 1000)
   startCarousel()
 })
 
 onBeforeUnmount(() => {
-  clearInterval(clockTimer)
   clearInterval(carouselTimer)
 })
 </script>
@@ -50,25 +59,13 @@ onBeforeUnmount(() => {
 <template>
   <div class="dashboard-shell">
     <header class="shell-header">
-      <div class="shell-brand">
-        <div class="brand-mark"><span>党</span></div>
-        <div>
-          <div class="brand-name">中国科学院武汉分院</div>
-          <div class="brand-caption">严谨求实 清正廉洁</div>
-        </div>
-      </div>
-
       <div class="shell-title">
-        <p>党建数据分析平台</p>
-        <span>凝心铸魂强根基 · 实干担当促发展</span>
+        <p  style="top:-0.5rem;position:relative">党建数据分析平台</p>
+        <!-- 凝心铸魂强根基 · 实干担当促发展   -->
+        <span>  </span>
       </div>
 
-      <div class="shell-clock">
-        <span class="live-dot"></span>
-        <span>数据驾驶舱</span>
-        <strong>{{ currentTime }}</strong>
-        <router-link class="settings-link" :class="{ active: isSettingsPage }" to="/settings" aria-label="打开系统设置">⚙ <span>设置</span></router-link>
-      </div>
+      <button class="settings-hotspot" type="button" aria-label="连续点击五次打开系统设置" @click="openSettingsFromCorner"></button>
 
       <nav class="shell-nav" aria-label="主导航">
         <button
